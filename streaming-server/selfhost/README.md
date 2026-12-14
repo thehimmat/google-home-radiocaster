@@ -109,18 +109,8 @@ Run Actions → "Deploy streaming server to Oracle" → Run workflow once to che
    ```
    To tell Cloudflare apart from the rest, point it at `https://radio.141-148-39-45.sslip.io` for a few days
    instead and compare.
-4. **Status history (optional):** the 30-day log lives on Fly's volume. To keep it, before scaling
-   Fly down:
-   ```sh
-   cd streaming-server && flyctl ssh sftp get /data/hls/_status-history.jsonl /tmp/history.jsonl && scp /tmp/history.jsonl ubuntu@141.148.39.45:/srv/radio/hls/_status-history.jsonl && ssh ubuntu@141.148.39.45 'cd /opt/radio/streaming-server/selfhost && docker compose restart radio'
-   ```
-
-**Rollback:** set the `stream` record back to a CNAME to `atthebunga-radio.fly.dev`, proxied. Fly
-keeps running and deploying until it's retired.
-
-**Retire Fly after a stable week:** `flyctl scale count 0 -a atthebunga-radio`, delete
-`.github/workflows/fly-deploy.yml` and the `FLY_API_TOKEN` secret, and later `flyctl apps destroy
-atthebunga-radio`.
+**Done:** cut over in Nov 2026; Fly.io (`atthebunga-radio`) was retired on 2026-12-14, so there is
+no Fly rollback any more. To roll back an image, see `RADIO_TAG` under Day to day.
 
 ## Day to day
 
