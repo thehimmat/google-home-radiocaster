@@ -15,7 +15,7 @@ Mac (cast-now / scheduler, or the launchd agent)
   ↓  sends LOAD with stream URL
 Nest Hub (port 8009)
   ↓  GET /<station>/stream — one long-lived ADTS AAC response
-stream.atthebunga.com (Fly.io, Dockerised, region sjc; moving to Oracle, below)
+stream.atthebunga.com (Oracle VM, Dockerised, behind Caddy and Cloudflare)
   ↓  FFmpeg transcodes; HLS segments also written to /data/hls/ for the web player
 Upstream source (e.g. live.sgpc.net:8443, radio.sikhnet.com)
 ```
@@ -38,31 +38,15 @@ the simpler raw stream and HLS stayed for the web player and the R2 archiver.
 
 ## Streaming server (streaming-server/)
 
-**Moving to Oracle (Nov 2026).** The same image runs on an Always Free Oracle VM next to
-gurmukhi-kosh's, behind Caddy and Cloudflare. Setup, cutover and rollback:
-`streaming-server/selfhost/README.md`. `oracle-deploy.yml` builds the arm64 image on every push to
-`main`; Fly keeps running and deploying until the cutover has been stable for a week. The Fly notes
-below apply until then.
+**Runs on Oracle** (since Nov 2026): an Always Free Oracle VM next to gurmukhi-kosh's, behind Caddy
+and Cloudflare. Setup, deploys and day-to-day commands: `streaming-server/selfhost/README.md`.
+`oracle-deploy.yml` builds the arm64 image and deploys it on every push to `main` that touches
+`streaming-server/`. One HLS FFmpeg process runs per station at boot, writing segments to `HLS_ROOT`
+(`/srv/radio/hls` on the VM). A separate per-station FFmpeg for `/stream` is spawned lazily on the
+first Cast listener and kept alive for 60 s after the last one leaves.
 
-Deployed on Fly.io (app `atthebunga-radio`, config in `streaming-server/fly.toml`)
-via the Dockerfile in `streaming-server/`. FFmpeg is installed in the container.
-One HLS FFmpeg process runs per station at boot, writing segments to
-`HLS_ROOT` (`/data/hls`, a persistent Fly volume so segments survive restarts).
-A separate per-station FFmpeg for `/stream` is spawned lazily on the first
-Cast listener and kept alive for 60 s after the last one leaves.
-
-Deploys are automatic: `.github/workflows/fly-deploy.yml` runs `flyctl deploy`
-on every push to `main` that touches `streaming-server/`. Manual deploy:
-`cd streaming-server && flyctl deploy`.
-
-`fly.toml` gotchas:
-- `auto_stop_machines = "off"` and `min_machines_running = 1` — autostop would
-  kill the FFmpeg processes between listener sessions.
-- `[[mounts]] hls_data → /data/hls` — without the volume a restart wipes the
-  segments and Cast devices get 404s mid-playlist.
-
-Custom domain: `stream.atthebunga.com` (CNAME → the Fly app, DNS via Vercel;
-cert issued with `flyctl certs add`).
+Fly.io (app `atthebunga-radio`) was retired on 2026-12-14: the app, its volume, `fly.toml` and
+`fly-deploy.yml` are gone.
 
 Routes (`streaming-server/src/app.ts`):
 - Client IPs in the logs come from `CF-Connecting-IP` (Cloudflare), then `Fly-Client-IP`.
@@ -126,8 +110,8 @@ to every 5 minutes) and the site shows it as "Off air". After 7 days with no
 audio it is hidden from `/stations` until its source comes back. At most
 `MAX_ENCODERS` (env var, default 3) encodes run at once; Golden Temple always gets a slot.
 At 4, the shared CPU couldn't keep every pipeline at real time (choppy audio).
-Watch `flyctl status` memory after adding stations; the VM was raised to 1 GB
-when the count went from two to seven.
+Watch memory with `docker stats` on the VM after adding stations (on Fly the VM had to go to
+1 GB when the count went from two to seven).
 
 Sis Ganj Sahib (radio.sikhnet.com/proxy/gsisganjsahib/live) was removed on
 2026-10-02: its source drops often while the SikhNet relay still answers the
